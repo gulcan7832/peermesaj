@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeerMesaj — Doğrudan P2P Mesajlaşma</title>
+<meta name="description" content="PeerMesaj: Merkezi sunucu olmadan IP (TCP) veya tarayıcı (WebRTC) üzerinden doğrudan kişiden kişiye mesajlaşma ve dosya paylaşımı.">
+<meta property="og:title" content="PeerMesaj — Doğrudan P2P Mesajlaşma">
+<meta property="og:description" content="Mesajlar ve dosyalar aracı sunucu olmadan doğrudan kişiden kişiye gider.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2318202c'/%3E%3Cpath d='M20 32h24' stroke='%233d6bff' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='32' r='8' fill='%233d6bff'/%3E%3Ccircle cx='46' cy='32' r='8' fill='%2322c55e'/%3E%3C/svg%3E">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap');
+:root{--rail:#18202c;--rail-t:#e7ebf0;--rail-m:#8e9aab;--rail-b:#2d3848;--bg:#e9edf2;--panel:#fff;--text:#1a2230;--muted:#5f6b7d;--me:#1f4fd8;--peer:#fff;--line:#d3d9e2;--ok:#22c55e;--err:#c92a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#10151d;--panel:#161d28;--text:#e6e9ef;--muted:#8e9aab;--me:#3d6bff;--peer:#1d2635;--line:#2a3445;--err:#ff6b6b}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:15px/1.5 "Public Sans",system-ui,"Segoe UI",sans-serif;color:var(--text);background:var(--bg)}
+:focus-visible{outline:2px solid var(--me);outline-offset:2px}
+[hidden]{display:none !important}
+.app{height:100dvh;display:grid;grid-template-columns:316px 1fr}
+.side{background:var(--rail);color:var(--rail-t);display:flex;flex-direction:column;gap:16px;padding:22px 20px;overflow-y:auto}
+.brand-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand{font:700 22px/1.1 "Familjen Grotesk",system-ui,sans-serif;letter-spacing:-.01em}
+.brand small{display:block;margin-top:6px;font:400 13px/1.4 "Public Sans",sans-serif;color:var(--rail-m);letter-spacing:0}
+.badge{font:600 11px/1 "Public Sans",sans-serif;padding:5px 8px;border-radius:999px;border:1px solid var(--rail-b);color:var(--rail-m);white-space:nowrap}
+.badge.ok{border-color:rgba(34,197,94,.45);color:#86efac;background:rgba(34,197,94,.1)}
+input[type=text],textarea{width:100%;background:transparent;border:1px solid var(--rail-b);border-radius:4px;padding:9px 11px;color:inherit;font:inherit}
+input[type=text]::placeholder,textarea::placeholder{color:var(--rail-m)}
+input[type=text]:disabled{opacity:.65}
+button{font:600 14px "Public Sans",sans-serif;border:1px solid transparent;border-radius:4px;padding:9px 14px;cursor:pointer;color:#fff;background:var(--me);transition:filter .12s ease}
+button:hover:not(:disabled){filter:brightness(1.12)}
+button:disabled{opacity:.55;cursor:not-allowed}
+.side button{background:var(--rail-t);color:var(--rail)}
+.side button.ghost,.card h3 button{background:transparent;color:var(--rail-t);border-color:var(--rail-b)}
+.side button.accent{background:var(--me);color:#fff}
+.btns{display:grid;gap:8px}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.section{display:grid;gap:10px}
+#peerlist{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px}
+#peerlist li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--rail-b)}
+#peerlist li::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(34,197,94,.22);flex-shrink:0}
+#peerlist li.none{color:var(--rail-m)}#peerlist li.none::before{background:var(--rail-b);box-shadow:none}
+.card{display:grid;gap:8px;padding:14px 0 0;border-top:1px solid var(--rail-b)}
+.card h3{margin:0;font:600 13px "Public Sans",sans-serif;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h3 button{padding:3px 10px;font-size:12px}
+.card textarea{height:72px;resize:vertical;font:11px/1.35 ui-monospace,Consolas,monospace;word-break:break-all}
+.hint{font-size:13px;color:var(--rail-m)}
+.step-note{font-size:12px;line-height:1.45;color:var(--rail-m);margin:0}
+.pair{display:grid;grid-template-columns:1fr 84px;gap:8px}
+.addr{font-size:13px;color:var(--rail-m);word-break:break-all}
+.side .hint{margin-bottom:-6px}
+.side-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--rail-b);font-size:12px;color:var(--rail-m)}
+.side-foot summary{cursor:pointer;font-weight:600;color:var(--rail-t);list-style:none;display:flex;align-items:center;justify-content:space-between}
+.side-foot summary::-webkit-details-marker{display:none}
+.side-foot summary::after{content:"+";color:var(--rail-m);font-size:14px}
+.side-foot details[open] summary::after{content:"−"}
+.side-foot p{margin:8px 0 6px;line-height:1.45}
+.side-foot code{display:block;padding:6px 8px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--rail-t);font:12px/1.4 ui-monospace,Consolas,monospace;margin:6px 0}
+.side-foot a{color:#93c5fd;text-decoration:none}
+.side-foot a:hover{text-decoration:underline}
+.pane{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+.pane-head{padding:15px 28px;background:var(--panel);border-bottom:1px solid var(--line);font:600 17px "Familjen Grotesk",sans-serif;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pane-sub{font:400 13px "Public Sans",sans-serif;color:var(--muted)}
+#status{color:var(--muted)}#status.on{color:var(--text)}
+#chat{flex:1;overflow-y:auto;padding:24px 28px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:min(520px,78%);padding:8px 12px 6px;word-break:break-word;white-space:pre-wrap;border:1px solid var(--line);background:var(--peer);border-radius:10px 10px 10px 2px}
+.msg.me{align-self:flex-end;background:var(--me);border-color:var(--me);color:#fff;border-radius:10px 10px 2px 10px}
+.msg.peer{align-self:flex-start}
+.meta{font-size:12px;text-align:right;opacity:.7;margin:0 0 2px;order:2}
+.msg.peer .meta{text-align:left;font-weight:600;opacity:.85}
+.tick.read{font-weight:700;color:#9fe0ff}
+.msg.me a.dl{color:#fff}
+.sys{align-self:center;font-size:13px;color:var(--muted);padding:6px 0;text-align:center}
+.sys.err{color:var(--err);font-weight:500}
+progress{display:block;width:100%;height:5px;margin-top:6px;accent-color:#fff}
+.msg.peer progress{accent-color:var(--me)}
+a.dl{display:inline-block;margin-top:4px;color:var(--me);font-weight:600}
+#typing{min-height:24px;padding:0 28px 4px;font-size:13px;color:var(--muted)}
+footer{display:flex;gap:8px;padding:14px 28px 18px;background:var(--panel);border-top:1px solid var(--line)}
+footer input[type=text]{flex:1;border-color:var(--line);background:var(--bg);color:var(--text);padding:11px 13px}
+footer input::placeholder{color:var(--muted)}
+footer button.ghost{background:transparent;color:var(--text);border-color:var(--line)}
+@media (max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}.side{max-height:48dvh;padding:16px}#chat,footer,.pane-head,#typing{padding-inline:16px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-row">
+        <span>PeerMesaj</span>
+        <span class="badge" id="modeBadge">Hazırlanıyor</span>
+      </div>
+      <small id="brandSub">Mesajlar ve dosyalar doğrudan kişiden kişiye gider.</small>
+    </div>
+
+    <input type="text" id="name" placeholder="Adın" maxlength="24" aria-label="Kullanıcı adı">
+
+    <!-- Yerel Python TCP Modu (server.py çalışırken otomatik açılır) -->
+    <div id="localPanel" class="section" hidden>
+      <div class="hint">Başkaları sana bağlansın</div>
+      <div class="pair">
+        <input type="text" id="lport" value="5001" inputmode="numeric" aria-label="Dinleme portu">
+        <button id="btnListen">Dinle</button>
+      </div>
+      <div class="addr" id="addr"></div>
+      <div class="hint">Birine bağlan</div>
+      <div class="pair">
+        <input type="text" id="host" placeholder="Karşı tarafın IP'si" aria-label="IP">
+        <input type="text" id="port" value="5001" inputmode="numeric" aria-label="Port">
+      </div>
+      <button id="btnConnect" class="ghost">Bağlan</button>
+    </div>
+
+    <!-- Tarayıcı WebRTC P2P Modu (GitHub Pages / statik barındırmada otomatik açılır) -->
+    <div id="webPanel" class="section" hidden>
+      <div class="btns">
+        <button id="btnCreateInvite">Oda Başlat (Davet Oluştur)</button>
+        <button id="btnOpenJoin" class="ghost">Davete Katıl (Koda Bağlan)</button>
+      </div>
+
+      <!-- Oda Başlatma Kartı -->
+      <div id="hostCard" class="card" hidden>
+        <h3>
+          <span>1. Daveti Gönder</span>
+          <button id="btnCancelHost" type="button">Kapat</button>
+        </h3>
+        <textarea id="offerOut" readonly placeholder="Davet kodu hazırlanıyor..." aria-label="Davet kodu"></textarea>
+        <div class="btn-row">
+          <button id="btnCopyLink" type="button" class="accent" disabled>Linki Kopyala</button>
+          <button id="btnCopyOffer" type="button" class="ghost" disabled>Kodu Kopyala</button>
+        </div>
+        <p class="step-note">Linki veya kodu karşı tarafa gönder, ondan gelen yanıt kodunu aşağıya yapıştır.</p>
+        <textarea id="answerIn" placeholder="Karşı tarafın yanıt kodunu buraya yapıştır" aria-label="Yanıt kodu"></textarea>
+        <button id="btnFinishHost" type="button">Bağlantıyı Tamamla</button>
+      </div>
+
+      <!-- Davete Katılma Kartı -->
+      <div id="joinCard" class="card" hidden>
+        <h3>
+          <span>1. Davet Kodunu Gir</span>
+          <button id="btnCancelJoin" type="button">Kapat</button>
+        </h3>
+        <textarea id="offerIn" placeholder="Davet kodunu veya davet linkini buraya yapıştır" aria-label="Gelen davet kodu"></textarea>
+        <button id="btnMakeAnswer" type="button">Yanıt Kodu Oluştur</button>
+        <div id="answerBox" class="section" hidden>
+          <h3>
+            <span>2. Yanıt Kodunu Gönder</span>
+            <button id="btnCopyAnswer" type="button">Kopyala</button>
+          </h3>
+          <textarea id="answerOut" readonly aria-label="Yanıt kodun"></textarea>
+          <p class="step-note">Bu kodu odayı başlatan kişiye gönder. Yapıştırdığında bağlantı otomatik açılır.</p>
+        </div>
+      </div>
+    </div>
+
+    <ul id="peerlist"></ul>
+
+    <div class="side-foot" id="localInfoFoot" hidden>
+      <details>
+        <summary>Yerel IP Modu (Python)</summary>
+        <p>Aynı ağda doğrudan IP ve port ile bağlanmak için projeyi bilgisayarda çalıştırabilirsin:</p>
+        <code>python server.py</code>
+        <p><a href="https://github.com/gulcan7832/peermesaj" target="_blank" rel="noopener noreferrer">GitHub deposunu ve kaynak kodları gör ↗</a></p>
+      </details>
+    </div>
+  </aside>
+
+  <section class="pane">
+    <div class="pane-head">
+      <span id="status">Kimse bağlı değil</span>
+      <span class="pane-sub" id="paneSub">P2P</span>
+    </div>
+    <main id="chat"></main>
+    <div id="typing"></div>
+    <footer>
+      <button id="attach" class="ghost" title="En fazla 5 MB" aria-label="Dosya gönder">Dosya</button>
+      <input type="file" id="file" hidden>
+      <input type="text" id="msg" placeholder="Mesaj yaz" autocomplete="off" aria-label="Mesaj">
+      <button id="send">Gönder</button>
+    </footer>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const chat = $("#chat"), ticks = new Map(), peers = new Map();
+const MAX_FILE_BYTES = 5 * 1048576;
+const CHUNK_SIZE = 16384;
+const ICE_SERVERS = [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+  { urls: "stun:stun.cloudflare.com:3478" }
+];
+
+const now = () => new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+const randHex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, "0")).join("");
+const newMsgId = () => "m-" + randHex(4);
+const newFileId = () => "f-" + randHex(4);
+const myPeerId = "p-" + randHex(3);
+
+let mode = "detecting"; // "local" | "webrtc"
+let started = false, myIp = "", myName = "";
+
+/* ==================== Ortak Arayüz Yardımcıları ==================== */
+function sys(text, cls = "") {
+  const d = document.createElement("div");
+  d.className = "sys " + cls;
+  d.textContent = text;
+  chat.append(d);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function bubble(mine, sender, ts, id) {
+  const w = document.createElement("div");
+  w.className = "msg " + (mine ? "me" : "peer");
+  const m = document.createElement("div");
+  m.className = "meta";
+  m.textContent = (mine ? "" : sender + "  ") + ts + " ";
+  if (mine) {
+    const t = document.createElement("span");
+    t.className = "tick";
+    t.textContent = "…";
+    m.append(t);
+    ticks.set(id, t);
+  }
+  const b = document.createElement("div");
+  w.append(b, m);
+  chat.append(w);
+  chat.scrollTop = chat.scrollHeight;
+  return b;
+}
+
+function setTick(id, status) {
+  const t = ticks.get(id);
+  if (!t) return;
+  if (status === "read") {
+    t.textContent = "✓✓";
+    t.classList.add("read");
+  } else if (!t.classList.contains("read")) {
+    t.textContent = "✓";
+  }
+}
+
+function refresh() {
+  const names = [...peers.values()];
+  $("#status").textContent = names.length ? names.join(", ") : "Kimse bağlı değil";
+  $("#status").classList.toggle("on", names.length > 0);
+  const ul = $("#peerlist");
+  ul.replaceChildren();
+  (names.length ? names : ["Bağlı kişi yok"]).forEach(n => {
+    const li = document.createElement("li");
+    li.textContent = n;
+    if (!names.length) li.className = "none";
+    ul.append(li);
+  });
+}
+
+function flashBtn(btn, label) {
+  const orig = btn.textContent;
+  btn.textContent = label;
+  setTimeout(() => { btn.textContent = orig; }, 1600);
+}
+
+async function copyText(text, btn, okLabel = "Kopyalandı ✓") {
+  try {
+    await navigator.clipboard.writeText(text);
+    flashBtn(btn, okLabel);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+    flashBtn(btn, okLabel);
+  }
+}
+
+function lockName() {
+  myName = $("#name").value.trim();
+  if (!myName) {
+    sys("Önce adını yaz.", "err");
+    $("#name").focus();
+    return false;
+  }
+  $("#name").disabled = true;
+  return true;
+}
+
+/* ==================== Yerel Python TCP Modu ==================== */
+const api = (route, body = {}) =>
+  fetch("/api/" + route, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  }).then(r => r.json());
+
+async function ensureLocal() {
+  if (started) return true;
+  if (!lockName()) return false;
+  await api("start", { name: myName });
+  started = true;
+  return true;
+}
+
+const portOf = id => {
+  const n = parseInt($(id).value, 10);
+  return n >= 1 && n <= 65535 ? n : null;
+};
+
+$("#btnListen").onclick = async () => {
+  const port = portOf("#lport");
+  if (!port) return sys("Geçersiz dinleme portu.", "err");
+  if (await ensureLocal()) api("listen", { port });
+};
+
+$("#btnConnect").onclick = async () => {
+  const host = $("#host").value.trim(), port = portOf("#port");
+  if (!host || !port) return sys("IP ve port gir.", "err");
+  if (await ensureLocal()) {
+    sys(`${host}:${port} adresine bağlanılıyor...`);
+    api("connect", { host, port });
+  }
+};
+
+function initLocalMode(info) {
+  mode = "local";
+  myIp = info.ip;
+  $("#localPanel").hidden = false;
+  $("#webPanel").hidden = true;
+  $("#localInfoFoot").hidden = true;
+  $("#modeBadge").textContent = "Yerel IP";
+  $("#modeBadge").classList.add("ok");
+  $("#brandSub").textContent = "Mesajlar ve dosyalar IP üzerinden doğrudan kişiden kişiye gider.";
+  $("#paneSub").textContent = `Yerel IP: ${myIp}`;
+  new EventSource("/events").onmessage = e => handleEvent(JSON.parse(e.data));
+  sys("Adını yaz, bir port dinle ya da bir IP'ye bağlan.");
+}
+
+/* ==================== Tarayıcı WebRTC P2P Modu ==================== */
+const webConns = new Map(); // cid -> { pc, dc, name, joined }
+const incomingFiles = new Map(); // fid -> { name, size, total, received, chunks, prog, bubble }
+let pendingHost = null; // { pc, dc, cid }
+let pendingJoin = null; // { pc, cid }
+
+function bytesToBase64Url(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToBytes(str) {
+  const pad = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
+  const bin = atob(pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function encodeSignal(obj) {
+  const raw = new TextEncoder().encode(JSON.stringify(obj));
+  if (typeof CompressionStream === "function") {
+    try {
+      const cs = new CompressionStream("deflate-raw");
+      const writer = cs.writable.getWriter();
+      writer.write(raw);
+      writer.close();
+      const buf = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+      return "PM1." + bytesToBase64Url(buf);
+    } catch {}
+  }
+  return "PM0." + bytesToBase64Url(raw);
+}
+
+async function decodeSignal(input) {
+  let text = input.trim();
+  const hashIdx = text.indexOf("#davet=");
+  if (hashIdx !== -1) text = text.slice(hashIdx + 7).trim();
+  text = text.replace(/\s+/g, "");
+  if (text.startsWith("PM1.") && typeof DecompressionStream === "function") {
+    const bytes = base64UrlToBytes(text.slice(4));
+    const ds = new DecompressionStream("deflate-raw");
+    const writer = ds.writable.getWriter();
+    writer.write(bytes);
+    writer.close();
+    const raw = await new Response(ds.readable).text();
+    return JSON.parse(raw);
+  }
+  if (text.startsWith("PM0.")) {
+    const raw = new TextDecoder().decode(base64UrlToBytes(text.slice(4)));
+    return JSON.parse(raw);
+  }
+  throw new Error("Geçersiz bağlantı kodu.");
+}
+
+function waitIceComplete(pc, timeoutMs = 3000) {
+  return new Promise(resolve => {
+    if (pc.iceGatheringState === "complete") return resolve();
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      pc.removeEventListener("icegatheringstatechange", onState);
+      pc.removeEventListener("icecandidate", onCand);
+      resolve();
+    };
+    const onState = () => { if (pc.iceGatheringState === "complete") finish(); };
+    const onCand = e => { if (!e.candidate) finish(); };
+    const timer = setTimeout(finish, timeoutMs);
+    pc.addEventListener("icegatheringstatechange", onState);
+    pc.addEventListener("icecandidate", onCand);
+  });
+}
+
+function sendPacketTo(conn, pkt) {
+  if (conn.dc && conn.dc.readyState === "open") {
+    conn.dc.send(JSON.stringify(pkt));
+  }
+}
+
+function broadcastWeb(pkt) {
+  for (const conn of webConns.values()) sendPacketTo(conn, pkt);
+}
+
+function cleanupConn(cid, reason = "bağlantı koptu") {
+  const conn = webConns.get(cid);
+  if (!conn) return;
+  webConns.delete(cid);
+  try { conn.dc && conn.dc.close(); } catch {}
+  try { conn.pc && conn.pc.close(); } catch {}
+  if (conn.joined) {
+    peers.delete(cid);
+    sys(`${conn.name} ayrıldı (${reason}).`);
+    $("#typing").textContent = "";
+    refresh();
+  }
+}
+
+function attachChannel(cid, pc, dc) {
+  const conn = { pc, dc, name: "Eş", joined: false };
+  webConns.set(cid, conn);
+  dc.bufferedAmountLowThreshold = 65536;
+
+  dc.onopen = () => {
+    if (pendingHost && pendingHost.cid === cid) {
+      pendingHost = null;
+      $("#hostCard").hidden = true;
+    }
+    if (pendingJoin && pendingJoin.cid === cid) {
+      pendingJoin = null;
+      $("#joinCard").hidden = true;
+    }
+    sendPacketTo(conn, { type: "hello", from: myName, peer_id: myPeerId, port: 0 });
+  };
+
+  dc.onmessage = ev => {
+    let pkt;
+    try { pkt = JSON.parse(ev.data); } catch { return; }
+    handleWebPacket(cid, conn, pkt);
+  };
+
+  dc.onclose = () => cleanupConn(cid, "bağlantı kapandı");
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+      cleanupConn(cid, pc.connectionState === "failed" ? "bağlantı hatası" : "kapandı");
+    }
+  };
+}
+
+function handleWebPacket(cid, conn, pkt) {
+  switch (pkt.type) {
+    case "hello":
+      conn.name = pkt.from || "Misafir";
+      conn.joined = true;
+      peers.set(cid, conn.name);
+      sys(`${conn.name} doğrudan bağlandı (WebRTC P2P).`);
+      refresh();
+      break;
+    case "msg":
+      handleEvent({ event: "msg", packet: pkt });
+      sendPacketTo(conn, { type: "ack", id: pkt.id, status: "delivered", from: myName });
+      break;
+    case "typing":
+      handleEvent({ event: "typing", name: pkt.from, is_typing: Boolean(pkt.is_typing) });
+      break;
+    case "ack":
+      handleEvent({ event: "ack", id: pkt.id, status: pkt.status, name: pkt.from });
+      break;
+    case "bye":
+      cleanupConn(cid, "temiz kapanış");
+      break;
+    case "file_start": {
+      const b = bubble(false, pkt.from, pkt.ts, pkt.id);
+      const label = document.createElement("div");
+      label.textContent = `${pkt.name} alınıyor…`;
+      const prog = document.createElement("progress");
+      prog.max = pkt.chunks || 1;
+      prog.value = 0;
+      b.append(label, prog);
+      incomingFiles.set(pkt.id, {
+        name: pkt.name,
+        size: pkt.size,
+        total: pkt.chunks,
+        received: 0,
+        chunks: new Array(pkt.chunks),
+        prog,
+        label,
+        bubble: b
+      });
+      break;
+    }
+    case "file_chunk": {
+      const rec = incomingFiles.get(pkt.id);
+      if (!rec) return;
+      rec.chunks[pkt.index] = base64UrlToBytes(pkt.data);
+      rec.received++;
+      rec.prog.value = rec.received;
+      break;
+    }
+    case "file_end": {
+      const rec = incomingFiles.get(pkt.id);
+      if (!rec) return;
+      incomingFiles.delete(pkt.id);
+      const blob = new Blob(rec.chunks, { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      rec.bubble.replaceChildren();
+      const a = document.createElement("a");
+      a.className = "dl";
+      a.download = rec.name;
+      a.href = url;
+      a.textContent = `${rec.name} indir (${Math.max(1, Math.ceil(rec.size / 1024))} KB)`;
+      rec.bubble.append(a);
+      sendPacketTo(conn, { type: "ack", id: pkt.id, status: "delivered", from: myName });
+      onRead(pkt.id);
+      break;
+    }
+  }
+}
+
+async function sendWebFile(file) {
+  const id = newFileId();
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const totalChunks = Math.max(1, Math.ceil(buf.length / CHUNK_SIZE));
+  const b = bubble(true, myName, now(), id);
+  const text = document.createElement("div");
+  text.textContent = `${file.name} (${Math.max(1, Math.ceil(file.size / 1024))} KB)`;
+  const prog = document.createElement("progress");
+  prog.max = totalChunks;
+  prog.value = 0;
+  b.append(text, prog);
+
+  const openConns = [...webConns.values()].filter(c => c.dc && c.dc.readyState === "open");
+  for (const c of openConns) {
+    sendPacketTo(c, {
+      type: "file_start",
+      id,
+      from: myName,
+      name: file.name,
+      size: file.size,
+      chunks: totalChunks,
+      ts: now()
+    });
+  }
+
+  for (let i = 0; i < totalChunks; i++) {
+    const slice = buf.subarray(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+    const data = bytesToBase64Url(slice);
+    const pkt = JSON.stringify({ type: "file_chunk", id, index: i, data });
+    for (const c of openConns) {
+      if (c.dc.readyState !== "open") continue;
+      if (c.dc.bufferedAmount > 262144) {
+        await new Promise(res => {
+          const onLow = () => { c.dc.removeEventListener("bufferedamountlow", onLow); res(); };
+          c.dc.addEventListener("bufferedamountlow", onLow);
+          setTimeout(onLow, 200);
+        });
+      }
+      c.dc.send(pkt);
+    }
+    prog.value = i + 1;
+  }
+
+  for (const c of openConns) {
+    sendPacketTo(c, { type: "file_end", id });
+  }
+  prog.remove();
+}
+
+function closePendingHost() {
+  if (pendingHost) {
+    try { pendingHost.pc.close(); } catch {}
+    webConns.delete(pendingHost.cid);
+    pendingHost = null;
+  }
+  $("#hostCard").hidden = true;
+}
+
+function closePendingJoin() {
+  if (pendingJoin) {
+    try { pendingJoin.pc.close(); } catch {}
+    webConns.delete(pendingJoin.cid);
+    pendingJoin = null;
+  }
+  $("#joinCard").hidden = true;
+  $("#answerBox").hidden = true;
+}
+
+$("#btnCreateInvite").onclick = async () => {
+  if (!lockName()) return;
+  closePendingJoin();
+  closePendingHost();
+
+  const cid = "c-" + randHex(4);
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  const dc = pc.createDataChannel("peermesaj", { ordered: true });
+  pendingHost = { pc, dc, cid };
+  attachChannel(cid, pc, dc);
+
+  $("#hostCard").hidden = false;
+  $("#offerOut").value = "Bağlantı kodu hazırlanıyor...";
+  $("#answerIn").value = "";
+  $("#btnCopyLink").disabled = true;
+  $("#btnCopyOffer").disabled = true;
+
+  try {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitIceComplete(pc);
+    if (!pendingHost || pendingHost.cid !== cid) return;
+    const code = await encodeSignal({ t: "offer", n: myName, s: pc.localDescription.sdp });
+    $("#offerOut").value = code;
+    $("#btnCopyLink").disabled = false;
+    $("#btnCopyOffer").disabled = false;
+    sys("Davet hazır. Linki veya kodu karşı tarafa gönder.");
+  } catch (e) {
+    sys("Davet oluşturulamadı: " + e.message, "err");
+    closePendingHost();
+  }
+};
+
+$("#btnCopyOffer").onclick = () => copyText($("#offerOut").value, $("#btnCopyOffer"));
+$("#btnCopyLink").onclick = () => {
+  const base = location.origin + location.pathname;
+  const link = `${base}#davet=${$("#offerOut").value}`;
+  copyText(link, $("#btnCopyLink"), "Link Kopyalandı ✓");
+};
+$("#btnCancelHost").onclick = closePendingHost;
+
+$("#btnFinishHost").onclick = async () => {
+  if (!pendingHost) return sys("Aktif davet yok.", "err");
+  const raw = $("#answerIn").value.trim();
+  if (!raw) return sys("Karşı tarafın yanıt kodunu yapıştır.", "err");
+  try {
+    const data = await decodeSignal(raw);
+    if (data.t !== "answer" || !data.s) throw new Error("Bu geçerli bir yanıt kodu değil.");
+    await pendingHost.pc.setRemoteDescription({ type: "answer", sdp: data.s });
+    sys("P2P bağlantı kuruluyor...");
+  } catch (e) {
+    sys("Yanıt kodu uygulanamadı: " + e.message, "err");
+  }
+};
+
+$("#btnOpenJoin").onclick = () => {
+  closePendingHost();
+  $("#joinCard").hidden = false;
+  $("#answerBox").hidden = true;
+  $("#offerIn").focus();
+};
+
+$("#btnCancelJoin").onclick = closePendingJoin;
+
+$("#btnMakeAnswer").onclick = async () => {
+  if (!lockName()) return;
+  const raw = $("#offerIn").value.trim();
+  if (!raw) return sys("Önce davet kodunu yapıştır.", "err");
+  if (pendingJoin) {
+    try { pendingJoin.pc.close(); } catch {}
+    webConns.delete(pendingJoin.cid);
+    pendingJoin = null;
+  }
+
+  try {
+    const data = await decodeSignal(raw);
+    if (data.t !== "offer" || !data.s) throw new Error("Bu geçerli bir davet kodu değil.");
+    const cid = "c-" + randHex(4);
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    pendingJoin = { pc, cid };
+    pc.ondatachannel = ev => attachChannel(cid, pc, ev.channel);
+
+    $("#btnMakeAnswer").disabled = true;
+    $("#btnMakeAnswer").textContent = "Yanıt hazırlanıyor...";
+    await pc.setRemoteDescription({ type: "offer", sdp: data.s });
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    await waitIceComplete(pc);
+    if (!pendingJoin || pendingJoin.cid !== cid) return;
+
+    const code = await encodeSignal({ t: "answer", n: myName, s: pc.localDescription.sdp });
+    $("#answerOut").value = code;
+    $("#answerBox").hidden = false;
+    sys(`${data.n || "Karşı taraf"} için yanıt kodu hazır. Kopyalayıp geri gönder.`);
+  } catch (e) {
+    sys("Davet kodu çözülemedi: " + e.message, "err");
+  } finally {
+    $("#btnMakeAnswer").disabled = false;
+    $("#btnMakeAnswer").textContent = "Yanıt Kodu Oluştur";
+  }
+};
+
+$("#btnCopyAnswer").onclick = () => copyText($("#answerOut").value, $("#btnCopyAnswer"));
+
+window.addEventListener("beforeunload", () => {
+  if (mode === "webrtc") broadcastWeb({ type: "bye", from: myName });
+});
+
+function initWebMode() {
+  mode = "webrtc";
+  $("#webPanel").hidden = false;
+  $("#localPanel").hidden = true;
+  $("#localInfoFoot").hidden = false;
+  $("#modeBadge").textContent = "WebRTC P2P";
+  $("#modeBadge").classList.add("ok");
+  $("#brandSub").textContent = "Merkezi sunucu olmadan tarayıcıdan tarayıcıya doğrudan mesaj ve dosya paylaşımı.";
+  $("#paneSub").textContent = "Sunucusuz WebRTC";
+
+  if (location.hash.startsWith("#davet=")) {
+    const token = location.hash.slice(7);
+    $("#joinCard").hidden = false;
+    $("#offerIn").value = token;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+    sys("Davet bağlantısı algılandı! Adını yazıp 'Yanıt Kodu Oluştur' butonuna bas.");
+    $("#name").focus();
+  } else {
+    sys("Adını yaz, 'Oda Başlat' ile davet oluştur ya da gelen bir davete katıl.");
+  }
+}
+
+/* ==================== Mesaj, Dosya ve Yazıyor Olayları ==================== */
+async function sendMessage() {
+  const el = $("#msg"), text = el.value.trim();
+  if (!text) return;
+  if (!peers.size) return sys("Bağlı kişi yok.", "err");
+
+  if (mode === "local") {
+    const { id } = await api("send", { text });
+    bubble(true, myName, now(), id).textContent = text;
+  } else {
+    const id = newMsgId();
+    const names = [...peers.values()];
+    const to = names.length === 1 ? names[0] : "*";
+    broadcastWeb({ type: "msg", id, from: myName, to, text, ts: now() });
+    bubble(true, myName, now(), id).textContent = text;
+  }
+  el.value = "";
+  stopTyping();
+}
+
+$("#send").onclick = sendMessage;
+$("#msg").addEventListener("keydown", e => { if (e.key === "Enter") sendMessage(); });
+$("#attach").onclick = () => $("#file").click();
+$("#file").onchange = e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  if (!peers.size) return sys("Bağlı kişi yok.", "err");
+  if (f.size > MAX_FILE_BYTES) return sys("Dosya 5 MB'tan büyük olamaz.", "err");
+
+  if (mode === "local") {
+    const r = new FileReader();
+    r.onload = async () => {
+      const { id } = await api("file", { name: f.name, size: f.size, data: r.result.split(",")[1] });
+      bubble(true, myName, now(), id).textContent = `${f.name} (${Math.max(1, Math.ceil(f.size / 1024))} KB)`;
+    };
+    r.readAsDataURL(f);
+  } else {
+    sendWebFile(f).catch(err => sys("Dosya gönderilemedi: " + err.message, "err"));
+  }
+};
+
+let typingSent = false, typingTimer, hideTimer;
+function emitTyping(isTyping) {
+  if (mode === "local") api("typing", { is_typing: isTyping });
+  else broadcastWeb({ type: "typing", from: myName, is_typing: isTyping });
+}
+function stopTyping() {
+  clearTimeout(typingTimer);
+  if (typingSent) emitTyping(false);
+  typingSent = false;
+}
+$("#msg").addEventListener("input", () => {
+  if (!peers.size) return;
+  if (!typingSent) { typingSent = true; emitTyping(true); }
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(stopTyping, 1500);
+});
+
+function sendReadAck(id) {
+  if (mode === "local") api("ack", { id, status: "read" });
+  else broadcastWeb({ type: "ack", id, status: "read", from: myName });
+}
+
+function onRead(id) {
+  const f = () => sendReadAck(id);
+  document.hasFocus() ? f() : addEventListener("focus", f, { once: true });
+}
+
+function handleEvent(ev) {
+  const p = ev.packet;
+  switch (ev.event) {
+    case "listening":
+      sys(`Port ${ev.port} dinleniyor.`);
+      $("#addr").textContent = `Adresin: ${myIp}:${ev.port}`;
+      break;
+    case "peer_joined":
+      peers.set(ev.addr || ev.name, ev.name);
+      sys(`${ev.name} bağlandı (${ev.addr}).`);
+      refresh();
+      break;
+    case "peer_left":
+      for (const [k, v] of peers) { if (v === ev.name) { peers.delete(k); break; } }
+      sys(`${ev.name} ayrıldı (${ev.reason}).`);
+      $("#typing").textContent = "";
+      refresh();
+      break;
+    case "msg":
+      bubble(false, p.from, p.ts, p.id).textContent = p.text;
+      onRead(p.id);
+      $("#typing").textContent = "";
+      break;
+    case "file": {
+      const b = bubble(false, p.from, p.ts, p.id), a = document.createElement("a");
+      a.className = "dl";
+      a.download = p.name;
+      a.href = "data:application/octet-stream;base64," + p.data;
+      a.textContent = `${p.name} indir`;
+      b.append(a);
+      onRead(p.id);
+      break;
+    }
+    case "ack":
+      setTick(ev.id, ev.status);
+      break;
+    case "typing":
+      clearTimeout(hideTimer);
+      $("#typing").textContent = ev.is_typing ? `${ev.name} yazıyor…` : "";
+      if (ev.is_typing) hideTimer = setTimeout(() => { $("#typing").textContent = ""; }, 3000);
+      break;
+    case "error":
+      sys(ev.text, "err");
+      break;
+  }
+}
+
+/* ==================== Başlatma ==================== */
+async function detectBackend() {
+  if (location.protocol === "file:") return null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1500);
+    const res = await fetch("/api/info", { signal: ctrl.signal, cache: "no-store" });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const ct = res.headers.get("content-type") || "";
+    if (!ct.includes("application/json")) return null;
+    const data = await res.json();
+    return typeof data.ip === "string" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+(async () => {
+  refresh();
+  const info = await detectBackend();
+  if (info) initLocalMode(info);
+  else initWebMode();
+})();
+</script>
+</body>
+</html>
